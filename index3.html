@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<!-- data-bs-theme is Bootstrap 5.3's built-in light/dark switch. React will change it. -->
+<html lang="en" data-bs-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1"> <!-- needed for responsive -->
+  <title>Crumb &amp; Co. | Bootstrap + React</title>
+
+  <!-- BOOTSTRAP CSS: grid, buttons, cards, forms, navbar... (Module 5) -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+  <!-- Our own small CSS, written AFTER Bootstrap's link so it can override it.
+       (It is inside the page on purpose: if a separate style.css is missing, the white text
+       on the brown navbar and hero would turn invisible in light mode.) -->
+  <style>
+/* Bootstrap does most of the styling now, so this file is small.
+   It only adds our bakery brand colours and the hero image. */
+
+:root {
+  --brown: #6b3e26;
+  --accent: #e8913a;
+}
+
+html { scroll-behavior: smooth; }
+section { scroll-margin-top: 70px; }   /* stops the sticky navbar hiding section titles */
+
+/* Custom helper classes (used in index.html next to Bootstrap classes) */
+.bg-brown   { background-color: var(--brown); }
+.text-brand { color: var(--accent); }
+
+/* Custom button colour: Bootstrap has no "orange", so we make our own */
+.btn-brand {
+  background-color: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  transition: transform .2s;
+}
+.btn-brand:hover { background-color: #cf7a22; border-color: #cf7a22; color: #fff; transform: scale(1.06); }
+
+.hero {
+  min-height: 70vh;
+  background: linear-gradient(rgba(0,0,0,.55), rgba(0,0,0,.55)),
+              linear-gradient(135deg, #c97b3d, #6b3e26);
+}
+
+.price { color: var(--accent); font-weight: bold; }
+
+/* Cards lift on hover and fade in (same ideas as the first version) */
+.card { transition: transform .3s; animation: fadeUp .6s ease both; }
+.card:hover { transform: translateY(-8px); }
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(30px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+  </style>
+</head>
+<body>
+
+  <!-- React draws the whole website inside this one empty div -->
+  <div id="root"></div>
+
+  <!-- BOOTSTRAP JS: only needed for things that move (collapse menu, offcanvas cart) -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+  <!-- REACT (the library) + REACT-DOM (puts React output into the browser page) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.development.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.development.js"></script>
+  <!-- BABEL: browsers cannot read JSX, so Babel converts it to normal JavaScript on the fly -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.24.7/babel.min.js"></script>
+
+  <!-- type="text/babel" tells Babel to translate this block (JSX -> JavaScript) -->
+  <script type="text/babel">
+    // Hooks are special React functions. We pull out the two we need.
+    const { useState, useEffect } = React;
+
+    /* ---------- DATA: same menu array as before, now with an id ---------- */
+    const MENU = [
+      { id: 1, name: "Sourdough Loaf",   type: "bread",  price: 120, emoji: "🍞" },
+      { id: 2, name: "Garlic Bread",     type: "bread",  price: 80,  emoji: "🥖" },
+      { id: 3, name: "Chocolate Cake",   type: "cake",   price: 450, emoji: "🍰" },
+      { id: 4, name: "Red Velvet Cake",  type: "cake",   price: 520, emoji: "🎂" },
+      { id: 5, name: "Butter Croissant", type: "pastry", price: 90,  emoji: "🥐" },
+      { id: 6, name: "Blueberry Muffin", type: "pastry", price: 70,  emoji: "🧁" }
+    ];
+
+    /* ---------- COMPONENT 1: Navbar ----------
+       A component is a function that returns JSX (HTML-like code).
+       { cartCount, dark, onToggleDark } are PROPS: data passed in by the parent. */
+    function Navbar({ cartCount, dark, onToggleDark }) {
+      return (
+        // class becomes className in JSX (class is a reserved word in JavaScript)
+        <nav className="navbar navbar-expand-lg navbar-dark sticky-top" style={{ backgroundColor: "#6b3e26" }}>
+          <div className="container">
+            <a className="navbar-brand fw-bold" href="#home">🥐 Crumb &amp; Co.</a>
+
+            {/* Hamburger button: Bootstrap JS collapses the menu on phones */}
+            <button className="navbar-toggler" type="button"
+                    data-bs-toggle="collapse" data-bs-target="#menuLinks">
+              <span className="navbar-toggler-icon"></span>
+            </button>
+
+            <div className="collapse navbar-collapse" id="menuLinks">
+              <ul className="navbar-nav ms-auto align-items-lg-center gap-lg-2">
+                <li className="nav-item"><a className="nav-link" href="#menu">Menu</a></li>
+                <li className="nav-item"><a className="nav-link" href="#about">About</a></li>
+                <li className="nav-item"><a className="nav-link" href="#hours">Hours</a></li>
+                <li className="nav-item"><a className="nav-link" href="#contact">Contact</a></li>
+                <li className="nav-item">
+                  <button className="btn btn-outline-light btn-sm" onClick={onToggleDark}>
+                    {dark ? "☀️ Light" : "🌙 Dark"}
+                  </button>
+                </li>
+                <li className="nav-item">
+                  {/* data-bs-toggle="offcanvas" opens the cart panel (see CartPanel) */}
+                  <button className="btn btn-brand btn-sm" data-bs-toggle="offcanvas" data-bs-target="#cartPanel">
+                    🛒 Cart <span className="badge text-bg-light">{cartCount}</span>
+                  </button>
+                </li>
+              </ul>
+            </div>
+          </div>
+        </nav>
+      );
+    }
+
+    /* ---------- COMPONENT 2: Hero ---------- */
+    function Hero() {
+      return (
+        <header id="home" className="hero d-flex align-items-center justify-content-center text-center text-white"
+                style={{ background: "linear-gradient(rgba(0,0,0,.55), rgba(0,0,0,.55)), linear-gradient(135deg, #c97b3d, #6b3e26)" }}>
+          <div className="p-4">
+            <h1 className="display-4 fw-bold">Baked fresh, every single morning</h1>
+            <p className="lead">Small-batch breads, cakes &amp; pastries made with love.</p>
+            <a href="#menu" className="btn btn-brand btn-lg">Order Now</a>
+          </div>
+        </header>
+      );
+    }
+
+    /* ---------- COMPONENT 3: MenuItem (one card) ----------
+       Written ONCE, reused for every product. Only the props change. */
+    function MenuItem({ item, onAdd }) {
+      return (
+        <div className="card h-100 shadow-sm text-center">
+          <div className="card-body">
+            <div className="display-3">{item.emoji}</div>
+            <h5 className="card-title mt-2">{item.name}</h5>
+            <p className="card-text price">₹{item.price}</p>
+            {/* onClick runs a function when clicked. Arrow function so it runs on click, not on load */}
+            <button className="btn btn-brand" onClick={() => onAdd(item.id)}>Add to cart</button>
+          </div>
+        </div>
+      );
+    }
+
+
+    function Menu({ onAdd }) {
+      const [filter, setFilter] = useState("all");
+
+      const shown = filter === "all" ? MENU : MENU.filter(i => i.type === filter);
+
+      return (
+        <section id="menu" className="container py-5">
+          <h2 className="text-center mb-4 text-brand">Our Menu</h2>
+
+          <div className="mx-auto mb-4" style={{ maxWidth: 260 }}>
+            <select className="form-select" value={filter} onChange={e => setFilter(e.target.value)}>
+              <option value="all">All items</option>
+              <option value="bread">Bread</option>
+              <option value="cake">Cakes</option>
+              <option value="pastry">Pastries</option>
+            </select>
+          </div>
+          <div className="row row-cols-1 row-cols-sm-2 row-cols-lg-3 g-4">
+            {shown.map(item => (
+              <div className="col" key={item.id}>
+                <MenuItem item={item} onAdd={onAdd} />
+              </div>
+            ))}
+          </div>
+        </section>
+      );
+    }
+
+
+    function CartPanel({ cart, onChange }) {
+      const rows = MENU.filter(i => cart[i.id]);                       
+      const total = rows.reduce((sum, i) => sum + i.price * cart[i.id], 0);
+
+      return (
+        <div className="offcanvas offcanvas-end" tabIndex="-1" id="cartPanel">
+          <div className="offcanvas-header">
+            <h5 className="offcanvas-title">Your Cart</h5>
+            <button type="button" className="btn-close" data-bs-dismiss="offcanvas"></button>
+          </div>
+          <div className="offcanvas-body">
+            {rows.length === 0 ? (
+              <p className="text-muted">Your cart is empty. Add something tasty! 🥐</p>
+            ) : (
+              <>
+                <ul className="list-group mb-3">
+                  {rows.map(i => (
+                    <li key={i.id} className="list-group-item d-flex justify-content-between align-items-center">
+                      <span>{i.emoji} {i.name}</span>
+                      <span className="d-flex align-items-center gap-2">
+                        <button className="btn btn-sm btn-outline-secondary" onClick={() => onChange(i.id, -1)}>−</button>
+                        <b>{cart[i.id]}</b>
+                        <button className="btn btn-sm btn-outline-secondary" onClick={() => onChange(i.id, +1)}>+</button>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                <h5>Total: ₹{total}</h5>
+              </>
+            )}
+          </div>
+        </div>
+      );
+    }
+
+    function About() {
+      return (
+        <section id="about" className="bg-body-tertiary py-5">
+          <div className="container">
+            <h2 className="text-brand mb-3">About Us</h2>
+            <div className="row g-4">
+              <div className="col-md-6">
+                <p>We are a <strong>startup bakery</strong> founded by friends who love <em>baking</em>.
+                   Everything uses fresh, local ingredients.</p>
+              </div>
+              <div className="col-md-6">
+                <h5>How we bake</h5>
+                <ol>
+                  <li>Choose the best ingredients</li>
+                  <li>Knead and prove the dough</li>
+                  <li>Bake in a stone oven</li>
+                </ol>
+              </div>
+            </div>
+          </div>
+        </section>
+      );
+    }
+
+    function Hours() {
+      const hours = [["Mon - Fri", "7:00 AM - 8:00 PM"], ["Saturday", "8:00 AM - 9:00 PM"], ["Sunday", "Closed"]];
+      return (
+        <section id="hours" className="container py-5">
+          <h2 className="text-brand mb-3">Opening Hours</h2>
+          <div className="table-responsive">
+            <table className="table table-striped table-bordered w-auto">
+              <thead className="table-dark"><tr><th>Day</th><th>Time</th></tr></thead>
+              <tbody>
+                {hours.map(([day, time]) => <tr key={day}><td>{day}</td><td>{time}</td></tr>)}
+              </tbody>
+            </table>
+          </div>
+           <a href="https://www.google.com/maps" target="_blank" rel="noopener noreferrer"
+             className="btn btn-brand">
+            📍 Find us on Google Maps
+          </a>
+        </section>
+      );
+    }
+
+    
+    function ContactForm() {
+      const [form, setForm] = useState({ name: "", email: "", phone: "" });
+      const [errors, setErrors] = useState({});
+      const [sent, setSent] = useState(false)
+      const handleChange = e => setForm({ ...form, [e.target.name]: e.target.value });
+
+      const handleSubmit = e => {
+        e.preventDefault();                                
+        const err = {};
+        if (form.name.trim() === "") err.name = "Name is required";
+        if (!/^\S+@\S+\.\S+$/.test(form.email)) err.email = "Enter a valid email";
+        if (!/^[0-9]{10}$/.test(form.phone)) err.phone = "Phone must be 10 digits";
+        setErrors(err);
+        if (Object.keys(err).length === 0) {                 
+          setSent(true);
+          setForm({ name: "", email: "", phone: "" });
+        } else setSent(false);
+      };
+
+      return (
+        <section id="contact" className="bg-body-tertiary py-5">
+          <div className="container" style={{ maxWidth: 520 }}>
+            <h2 className="text-brand mb-3">Place a Custom Order</h2>
+            {sent && <div className="alert alert-success">Thank you! We will contact you soon. 🎉</div>}
+            <form onSubmit={handleSubmit} noValidate>
+              {[["name", "Name", "text"], ["email", "Email", "email"], ["phone", "Phone", "tel"]].map(([key, label, type]) => (
+                <div className="mb-3" key={key}>
+                  <label className="form-label" htmlFor={key}>{label}</label>
+                  {/* Bootstrap: "is-invalid" turns the border red and shows .invalid-feedback */}
+                  <input id={key} name={key} type={type} value={form[key]} onChange={handleChange}
+                         className={"form-control " + (errors[key] ? "is-invalid" : "")} />
+                  <div className="invalid-feedback">{errors[key]}</div>
+                </div>
+              ))}
+              <button type="submit" className="btn btn-brand">Send Order</button>
+            </form>
+          </div>
+        </section>
+      );
+    }
+
+
+    function App() {
+      const [cart, setCart] = useState({});
+      const [dark, setDark] = useState(localStorage.getItem("theme") === "dark");
+
+
+      useEffect(() => {
+        document.documentElement.setAttribute("data-bs-theme", dark ? "dark" : "light");
+        localStorage.setItem("theme", dark ? "dark" : "light");
+      }, [dark]);
+
+      
+      const changeQty = (id, delta) => {
+        const qty = (cart[id] || 0) + delta;
+        const next = { ...cart, [id]: qty };
+        if (qty <= 0) delete next[id];
+        setCart(next);
+      };
+
+      const cartCount = Object.values(cart).reduce((a, b) => a + b, 0);
+
+      return (
+        <>
+          <Navbar cartCount={cartCount} dark={dark} onToggleDark={() => setDark(!dark)} />
+          <Hero />
+          <Menu onAdd={id => changeQty(id, 1)} />
+          <About />
+          <Hours />
+          <ContactForm />
+          <footer className="text-white text-center py-3" style={{ backgroundColor: "#6b3e26" }}>
+            &copy; {new Date().getFullYear()} Crumb &amp; Co. | Web Technology project
+          </footer>
+          <CartPanel cart={cart} onChange={changeQty} />
+        </>
+      );
+    }
+    ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+  </script>
+</body>
+</html>
